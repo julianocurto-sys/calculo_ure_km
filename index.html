@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rateio de Viagem — URE</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --muted: #9ca3af;
+      --text: #e5e7eb;
+      --accent: #22c55e;
+      --danger: #ef4444;
+      --input: #1f2937;
+      --border: #374151;
+      --overlay: rgba(0,0,0,.55);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; }
+    .container { max-width: 980px; margin: 40px auto; padding: 0 16px; }
+    header { margin-bottom: 24px; }
+    h1 { margin: 0 0 8px; font-size: 1.8rem; }
+    p.lead { margin: 0; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    form { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+    .field { grid-column: span 12; display: flex; flex-direction: column; gap: 6px; }
+    .field.half { grid-column: span 6; }
+    .field.third { grid-column: span 4; }
+    label { font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+    select, input[type="text"], input[type="number"] {
+      background: var(--input); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 12px; border-radius: 8px; outline: none; width: 100%;
+    }
+    input::placeholder { color: #6b7280; }
+    .inline { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+    button {
+      padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: #1f2937; color: var(--text); cursor: pointer; font-weight: 600;
+    }
+    button.primary { background: var(--accent); border-color: #16a34a; color: #052e16; }
+    button.danger { background: var(--danger); border-color: #b91c1c; color: #fff; }
+    .icon-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 999px;
+      background: #0b1220; border: 1px solid var(--border); color: var(--text);
+      font-weight: 800; font-size: 14px; line-height: 1; cursor: pointer;
+    }
+    .icon-btn:hover { background: #0d1526; }
+    .error { color: #fecaca; background: #450a0a; border: 1px solid #7f1d1d; padding: 10px 12px; border-radius: 8px; display: none; }
+    .results { margin-top: 16px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+    .result-card { grid-column: span 12; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .metric { background: #0b1220; border: 1px solid var(--border); padding: 16px; border-radius: 10px; }
+    .metric .label { color: var(--muted); font-size: .9rem; }
+    .metric .value { font-size: 1.4rem; font-weight: 800; margin-top: 4px; }
+    .summary { margin-top: 8px; color: var(--muted); }
+    .small { font-size: 0.9rem; color: var(--muted); }
+    @media (max-width: 840px) {
+      .field.half { grid-column: span 12; }
+      .field.third { grid-column: span 12; }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+    footer { margin: 20px 0; color: var(--muted); text-align: center; font-size: .9rem; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: var(--overlay);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal {
+      width: 100%; max-width: 700px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .modal header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .modal h3 { margin: 0; }
+    .close-btn { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+    .modal p { color: var(--muted); margin: 8px 0; }
+    .modal ul { color: var(--muted); margin: 8px 0 0 16px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Rateio de Viagem — URE</h1>
+      <p class="lead">Selecione a rota a partir da URE e calcule o custo por pessoa (combustível + depreciação + pedágio).</p>
+    </header>
+
+    <section class="card">
+      <form id="form">
+        <!-- Seleção da rota com distância automática -->
+        <div class="field half">
+          <label for="rota">Rota (URE → destino)</label>
+          <select id="rota" required>
+            <option value="" disabled selected>Escolha uma rota</option>
+            <option value="Arandu|16">URE → Arandu — 16 km</option>
+            <option value="Cerqueira César|27">URE → Cerqueira César — 27 km</option>
+            <option value="Iaras (Castello)|61">URE → Iaras (Castello) — 61 km</option>
+            <option value="Iaras (Cerqueira)|48">URE → Iaras (Cerqueira) — 48 km</option>
+            <option value="Assentamento (Castello)|82">URE → Assentamento (Castello) — 82 km</option>
+            <option value="Assentamento (Cerqueira)|68">URE → Assentamento (Cerqueira) — 68 km</option>
+            <option value="Águas (Castello)|75">URE → Águas (Castello) — 75 km</option>
+            <option value="Águas (Cerqueira)|48">URE → Águas (Cerqueira) — 48 km</option>
+            <option value="Itaí|43">URE → Itaí — 43 km</option>
+            <option value="Taquarituba|64">URE → Taquarituba — 64 km</option>
+            <option value="Castelucci|73">URE → Castelucci — 73 km</option>
+          </select>
+          <div class="small">A distância abaixo é preenchida automaticamente, mas pode ser ajustada.</div>
+        </div>
+
+        <div class="field third">
+          <label for="distancia">Distância (km)</label>
+          <input type="number" id="distancia" placeholder="Ex.: 16" min="0" step="0.1" required />
+          <div class="inline">
+            <input type="checkbox" id="idaVolta" checked />
+            <label for="idaVolta" class="small">Calcular ida e volta (x2)</label>
+          </div>
+        </div>
+
+        <div class="field third">
+          <label for="consumo">Consumo médio (km/l)</label>
+          <input type="text" id="consumo" placeholder="Ex.: 12" required />
+        </div>
+
+        <div class="field third">
+          <label for="preco">Preço do combustível (R$/l)</label>
+          <input type="text" id="preco" placeholder="Ex.: 5,79" required />
+        </div>
+
+        <div class="field third">
+          <label for="depreciacao">
+            Depreciação por km (R$/km)
+            <button type="button" id="btnInfoDep" class="icon-btn" aria-label="Por que R$ 0,60/km?">i</button>
+          </label>
+          <!-- REMOVIDO o value="0,60" para não ter padrão -->
+          <input type="text" id="depreciacao" placeholder="Ex.: 0,60" required />
+          <div class="small">Informe o valor de depreciação por km (sugestão no ⓘ).</div>
+        </div>
+
+        <div class="field third">
+          <label for="pedagio">Pedágio (somente ida) — R$</label>
+          <input type="text" id="pedagio" placeholder="Ex.: 14,30" value="0,00" />
+          <div class="small">Se “ida e volta” estiver marcado, o pedágio é multiplicado por 2.</div>
+        </div>
+
+        <div class="field third">
+          <label for="pessoas">Número de pessoas</label>
+          <input type="number" id="pessoas" placeholder="Ex.: 3" min="1" step="1" value="2" required />
+        </div>
+
+        <div class="field third">
+          <label for="observacoes">Observações <span class="small">(opcional)</span></label>
+          <input type="text" id="observacoes" placeholder="Ex.: Sem pedágio" />
+        </div>
+
+        <div class="field" style="grid-column: span 12;">
+          <div class="actions">
+            <button type="submit" class="primary">Calcular</button>
+            <button type="button" id="limpar" class="danger">Limpar</button>
+            <button type="button" id="imprimir">Imprimir / PDF</button>
+          </div>
+        </div>
+
+        <div id="erro" class="error"></div>
+      </form>
+    </section>
+
+    <section class="results" id="results" style="display:none;">
+      <div class="result-card">
+        <h2 style="margin-top:0;">Resultado</h2>
+        <div class="summary" id="resumoRota"></div>
+
+        <div class="grid-3" style="margin-top:12px;">
+          <div class="metric">
+            <div class="label">Distância considerada</div>
+            <div class="value" id="mDistancia">—</div>
+            <div class="small">km</div>
+          </div>
+
+        <div class="metric">
+            <div class="label">Custo total da viagem</div>
+            <div class="value" id="mTotal">—</div>
+            <div class="small">Combustível + depreciação + pedágio</div>
+          </div>
+
+          <div class="metric">
+            <div class="label">Valor por pessoa</div>
+            <div class="value" id="mPorPessoa">—</div>
+            <div class="small" id="mPessoasLegenda">—</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px;">
+          <h3 style="margin-top:0;">Detalhamento</h3>
+          <ul id="detalhes" class="small" style="line-height:1.7;"></ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Feito para facilitar o rateio da viagem a partir da URE. Os valores são estimativas.
+    </footer>
+  </div>
+
+  <!-- Modal: Por que R$ 0,60/km? -->
+  <div class="modal-backdrop" id="modalDep">
+    <div class="modal" role="dialog" aria-labelledby="modalDepTitle" aria-modal="true">
+      <header>
+        <h3 id="modalDepTitle">Por que R$ 0,60 por km é uma referência justa?</h3>
+        <button class="close-btn" id="fecharModalDep" aria-label="Fechar">Fechar</button>
+      </header>
+      <p>
+        O valor de <strong>R$ 0,60/km</strong> é uma referência prática para cobrir o <em>custo de uso do carro</em> que
+        não aparece no preço do combustível. Ele considera o desgaste e a perda de valor do veículo ao rodar.
+      </p>
+      <ul>
+        <li><strong>Depreciação do veículo:</strong> perda de valor por quilômetro rodado.</li>
+        <li><strong>Manutenção e desgaste:</strong> pneus, alinhamento/balanceamento, óleo, filtros, pastilhas/fluídos.</li>
+        <li><strong>Tributos e proteção:</strong> IPVA/licenciamento e seguro (diluídos ao longo do uso).</li>
+        <li><strong>Custos acessórios:</strong> lavagens, pequenas trocas, imprevistos.</li>
+      </ul>
+      <p>
+        Em carros compactos/sedans de uso urbano rodoviário típico, somar esses itens costuma resultar numa faixa de
+        <strong>R$ 0,50 a R$ 0,90 por km</strong>. Você pode ajustar conforme o veículo,
+        a idade/estado, o tipo de via (asfalto/terra), e a quilometragem anual.
+      </p>
+      <p class="small">
+        Dica: veículos maiores, pneus mais caros ou uso em estradas com piso ruim tendem a elevar esse valor; frotas novas
+        e manutenção em dia tendem a reduzir.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // Formata moeda BRL e números pt-BR
+    const fmtBRL = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+    const fmtNum = (v, d=2) => typeof v === 'number' && isFinite(v) ? v.toLocaleString('pt-BR', { maximumFractionDigits: d }) : '—';
+
+    // Aceita vírgula como separador decimal
+    function parsePtNumber(str) {
+      if (typeof str === 'number') return str;
+      if (!str) return NaN;
+      return parseFloat(String(str).replace(/\./g, '').replace(',', '.'));
+    }
+
+    function salvarEstado(data) {
+      try { localStorage.setItem('rateio_viagem_form_ure', JSON.stringify(data)); } catch {}
+    }
+    function carregarEstado() {
+      try {
+        const raw = localStorage.getItem('rateio_viagem_form_ure');
+        return raw ? JSON.parse(raw) : null;
+      } catch { return null; }
+    }
+    function resetForm() {
+      document.getElementById('form').reset();
+      document.getElementById('erro').style.display = 'none';
+      document.getElementById('results').style.display = 'none';
+      salvarEstado({});
+    }
+
+    // Preenche distância ao escolher rota
+    function onRotaChange() {
+      const sel = document.getElementById('rota').value; // "Nome|km"
+      if (!sel) return;
+      const [nome, kmStr] = sel.split('|');
+      const km = parseFloat(kmStr);
+      if (isFinite(km)) {
+        document.getElementById('distancia').value = km;
+      }
+    }
+
+    function calcular(e) {
+      e && e.preventDefault();
+      const erroBox = document.getElementById('erro');
+      erroBox.style.display = 'none';
+      erroBox.textContent = '';
+
+      const rotaSel = document.getElementById('rota').value;
+      const rotaNome = rotaSel ? rotaSel.split('|')[0] : '';
+      const distanciaBase = parsePtNumber(document.getElementById('distancia').value);
+      const idaVolta = document.getElementById('idaVolta').checked;
+      const consumo = parsePtNumber(document.getElementById('consumo').value);
+      const preco = parsePtNumber(document.getElementById('preco').value);
+      const depreciacao = parsePtNumber(document.getElementById('depreciacao').value);
+      const pedagioIda = parsePtNumber(document.getElementById('pedagio').value) || 0;
+      const pessoas = parseInt(document.getElementById('pessoas').value, 10);
+      const observacoes = document.getElementById('observacoes').value.trim();
+
+      // Validações
+      const msgs = [];
+      if (!rotaSel) msgs.push('Selecione uma rota.');
+      if (!isFinite(distanciaBase) || distanciaBase <= 0) msgs.push('Informe uma distância válida (> 0).');
+      if (!isFinite(consumo) || consumo <= 0) msgs.push('Informe um consumo médio válido (> 0 km/l).');
+      if (!isFinite(preco) || preco < 0) msgs.push('Informe um preço do combustível válido (≥ 0).');
+      if (!isFinite(depreciacao) || depreciacao < 0) msgs.push('Informe uma depreciação por km válida (≥ 0).');
+      if (!Number.isInteger(pessoas) || pessoas < 1) msgs.push('O número de pessoas deve ser inteiro e ≥ 1.');
+      if (!isFinite(pedagioIda) || pedagioIda < 0) msgs.push('Informe um valor de pedágio válido (≥ 0).');
+
+      if (msgs.length) {
+        erroBox.textContent = msgs.join(' ');
+        erroBox.style.display = 'block';
+        document.getElementById('results').style.display = 'none';
+        return;
+      }
+
+      // Cálculo
+      const distanciaConsiderada = idaVolta ? distanciaBase * 2 : distanciaBase;
+      const litros = distanciaConsiderada / consumo;
+      const custoCombustivel = litros * preco;
+      const custoDepreciacao = distanciaConsiderada * depreciacao;
+      const custoPedagio = pedagioIda * (idaVolta ? 2 : 1);
+      const custoTotal = custoCombustivel + custoDepreciacao + custoPedagio;
+      const valorPorPessoa = custoTotal / pessoas;
+
+      // Render
+      document.getElementById('results').style.display = 'block';
+      const rota = `URE → ${rotaNome}`;
+      document.getElementById('resumoRota').textContent =
+        `${rota}${observacoes ? ' • ' + observacoes : ''}`;
+
+      document.getElementById('mDistancia').textContent = fmtNum(distanciaConsiderada, 1);
+      document.getElementById('mTotal').textContent = fmtBRL(custoTotal);
+      document.getElementById('mPorPessoa').textContent = fmtBRL(valorPorPessoa);
+      document.getElementById('mPessoasLegenda').textContent =
+        `${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}`;
+
+      const detalhes = [
+        `Rota selecionada: ${rota}`,
+        `Distância base: ${fmtNum(distanciaBase, 1)} km${idaVolta ? ' (ida e volta x2)' : ''}`,
+        `Consumo médio: ${fmtNum(consumo, 2)} km/l`,
+        `Preço do combustível: ${fmtBRL(preco)} / litro`,
+        `Litros estimados: ${fmtNum(litros, 2)} l`,
+        `Custo com combustível: ${fmtBRL(custoCombustivel)}`,
+        `Depreciação por km: ${fmtBRL(depreciacao)} / km`,
+        `Custo com depreciação: ${fmtBRL(custoDepreciacao)}`,
+        `Pedágio (${idaVolta ? 'ida + volta' : 'somente ida'}): ${fmtBRL(custoPedagio)}`,
+        `Custo total: ${fmtBRL(custoTotal)}`,
+        `Rateio por ${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}: ${fmtBRL(valorPorPessoa)}`
+      ];
+
+      const ul = document.getElementById('detalhes');
+      ul.innerHTML = '';
+      detalhes.forEach(t => {
+        const li = document.createElement('li');
+        li.textContent = t;
+        ul.appendChild(li);
+      });
+
+      // Salva estado
+      salvarEstado({
+        rotaSel, distanciaBase, idaVolta, consumo, preco, depreciacao, pedagioIda, pessoas, observacoes
+      });
+    }
+
+    // Eventos
+    document.getElementById('rota').addEventListener('change', onRotaChange);
+    document.getElementById('form').addEventListener('submit', calcular);
+    document.getElementById('limpar').addEventListener('click', resetForm);
+    document.getElementById('imprimir').addEventListener('click', () => window.print());
+
+    // Modal Depreciação
+    const modalDep = document.getElementById('modalDep');
+    document.getElementById('btnInfoDep').addEventListener('click', () => { modalDep.style.display = 'flex'; });
+    document.getElementById('fecharModalDep').addEventListener('click', () => { modalDep.style.display = 'none'; });
+    modalDep.addEventListener('click', (e) => { if (e.target === modalDep) modalDep.style.display = 'none'; });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') modalDep.style.display = 'none'; });
+
+    // Restaura estado ao carregar
+    window.addEventListener('DOMContentLoaded', () => {
+      const st = carregarEstado();
+      if (st) {
+        if (st.rotaSel) {
+          document.getElementById('rota').value = st.rotaSel;
+          onRotaChange();
+        }
+        if (st.distanciaBase) document.getElementById('distancia').value = st.distanciaBase;
+        if (typeof st.idaVolta === 'boolean') document.getElementById('idaVolta').checked = st.idaVolta;
+        if (st.consumo) document.getElementById('consumo').value = String(st.consumo).replace('.', ',');
+        if (st.preco) document.getElementById('preco').value = String(st.preco).replace('.', ',');
+        // Mantém o valor salvo anteriormente (se houver), mas não define padrão
+        if (st.depreciacao || st.depreciacao === 0) document.getElementById('depreciacao').value = String(st.depreciacao).replace('.', ',');
+        if (st.pedagioIda || st.pedagioIda === 0) document.getElementById('pedagio').value = String(st.pedagioIda).replace('.', ',');
+        if (st.pessoas) document.getElementById('pessoas').value = st.pessoas;
+        if (st.observacoes) document.getElementById('observacoes').value = st.observacoes;
+      }
+    });
+  </script>
+</body>
+</html>
